@@ -142,10 +142,6 @@
             <span>My Tickets</span>
             <span id="myTicketsCountBadge" class="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-mono">0</span>
           </button>
-          <button id="btnOpenAdminPosLanding" class="px-3.5 py-2 rounded-lg border border-gray-300 hover:border-[#f84464] bg-white hover:bg-rose-50/50 text-gray-700 hover:text-[#f84464] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm">
-            <i class="fa-solid fa-shield-halved text-amber-500"></i>
-            <span>Theatre Admin POS</span>
-          </button>
         </div>
       </div>
     </div>
@@ -269,19 +265,13 @@
       </button>
     </div>
 
-    <!-- Right Controls: Showtimes Picker, Admin POS, Lights, Sound & Reset -->
+    <!-- Right Controls: Showtimes Picker, Lights, Sound & Reset -->
     <div class="pointer-events-auto flex items-center gap-1.5">
       <!-- Movies & Showtimes Picker Button -->
       <button id="btnOpenShowtimes" title="Choose Movie & Showtime" class="h-9 px-3 rounded-xl glass-panel text-slate-200 hover:text-white flex items-center gap-1.5 text-xs font-semibold transition-all hover:border-rose-400/50 shadow-lg border border-rose-500/30 bg-rose-950/30">
         <i class="fa-solid fa-clapperboard text-xs text-rose-400"></i>
         <span id="currentTrailerName" class="hidden sm:inline">Movies & Shows</span>
         <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
-      </button>
-
-      <!-- Theatre Admin POS Button -->
-      <button id="btnOpenAdminPos" title="Open Theatre Admin / Manager POS Dashboard" class="h-9 px-3 rounded-xl glass-panel text-amber-300 hover:text-white flex items-center gap-1.5 text-xs font-bold transition-all hover:border-amber-400/60 shadow-lg border border-amber-500/30 bg-amber-950/20">
-        <i class="fa-solid fa-shield-halved text-xs"></i>
-        <span class="hidden md:inline">Admin POS</span>
       </button>
 
       <!-- Lighting Mode Quick Cycle -->
@@ -814,18 +804,12 @@
   </div>
 
   <!-- ============================================================== -->
-  <!-- EMBEDDED ADMIN OVERLAY (Fallback when opened via file://) -->
-  <!-- ============================================================== -->
-  <div id="embeddedAdminOverlay" class="fixed inset-0 z-50 hidden overflow-y-auto bg-[#07080d]"></div>
-
-  <!-- ============================================================== -->
   <!-- TOAST NOTIFICATION CONTAINER -->
   <!-- ============================================================== -->
   <div id="toastContainer" class="fixed bottom-24 right-5 z-50 space-y-2 pointer-events-none"></div>
 
-  <!-- Shared Store & Admin POS UI -->
+  <!-- Shared Cinema Store -->
   <script src="cineverse-store.js?v=5"></script>
-  <script src="cineverse-admin-ui.js?v=5"></script>
 
   <!-- ============================================================== -->
   <!-- STAGE 1 SCRIPT: BOOKMYSHOW THEATRE SHOWTIMES (ZERO WEBGL DEP) -->
@@ -858,7 +842,6 @@
       const btnFavTheatre = document.getElementById('btnFavTheatre');
       const favTheatreIcon = document.getElementById('favTheatreIcon');
       const btnNextDates = document.getElementById('btnNextDates');
-      const embeddedAdminOverlay = document.getElementById('embeddedAdminOverlay');
 
       const landingState = {
         selectedDate: CineVerseStore.dateOffsetISO(0),
@@ -948,10 +931,10 @@
             landingShowsContainer.innerHTML = `
               <div class="p-10 text-center text-gray-600 space-y-3">
                 <i class="fa-solid fa-pause-circle text-3xl text-amber-500"></i>
-                <p class="font-bold text-gray-800">${allShows.length} show(s) found in Admin POS, but all are currently PAUSED.</p>
-                <p class="text-xs text-gray-500">Click below to set them LIVE for customer booking (or toggle LIVE inside Admin POS).</p>
+                <p class="font-bold text-gray-800">Bookings are currently paused for scheduled shows.</p>
+                <p class="text-xs text-gray-500">Showtimes will open shortly — click below to refresh or resume demo shows.</p>
                 <button id="btnQuickOpenPausedShows" class="px-4 py-2 rounded-lg bg-[#f84464] hover:bg-rose-600 text-white text-xs font-bold shadow-sm transition">
-                  Make All ${allShows.length} Shows LIVE Now
+                  Refresh / Open Shows
                 </button>
               </div>
             `;
@@ -970,7 +953,7 @@
               <div class="p-10 text-center text-gray-500">
                 <i class="fa-solid fa-film text-3xl text-gray-300 mb-3"></i>
                 <p class="font-semibold text-gray-700">No open shows scheduled yet.</p>
-                <p class="text-xs mt-1">Open Theatre Admin POS above to publish a show!</p>
+                <p class="text-xs mt-1">New showtimes will appear here as soon as bookings open!</p>
               </div>
             `;
           }
@@ -1091,33 +1074,6 @@
         landingState.selectedDate = CineVerseStore.dateOffsetISO(landingState.dateOffset);
         renderShowtimesLanding();
       });
-
-      let embeddedAdminUnsub = null;
-      window.__openAdminPosPortal = function openAdminPosPortal() {
-        if (window.location.protocol === 'file:') {
-          embeddedAdminOverlay.classList.remove('hidden');
-          embeddedAdminUnsub = CineVerseAdminUI.mount(embeddedAdminOverlay, {
-            standalone: false,
-            onClose: () => {
-              embeddedAdminOverlay.classList.add('hidden');
-              if (embeddedAdminUnsub) { embeddedAdminUnsub(); embeddedAdminUnsub = null; }
-              renderShowtimesLanding();
-              if (typeof window.__refreshActiveShow3D === 'function') window.__refreshActiveShow3D();
-            },
-            onPreviewShow: (showId) => {
-              CineVerseStore.setActiveShow(showId);
-              embeddedAdminOverlay.classList.add('hidden');
-              if (embeddedAdminUnsub) { embeddedAdminUnsub(); embeddedAdminUnsub = null; }
-              renderShowtimesLanding();
-              if (typeof window.__enterCineVerse3D === 'function') window.__enterCineVerse3D(showId);
-            }
-          });
-        } else {
-          window.open('admin.html', '_blank');
-        }
-      };
-
-      document.getElementById('btnOpenAdminPosLanding').addEventListener('click', window.__openAdminPosPortal);
 
       // ============================================================
       // MY TICKETS HISTORY & DOWNLOAD TICKET PNG GENERATOR
@@ -2050,14 +2006,12 @@
     const showtimesListContainer = document.getElementById('showtimesListContainer');
     const btnOpenShowtimes = document.getElementById('btnOpenShowtimes');
     const btnCloseShowtimes = document.getElementById('btnCloseShowtimes');
-    const btnOpenAdminPos = document.getElementById('btnOpenAdminPos');
-    const embeddedAdminOverlay = document.getElementById('embeddedAdminOverlay');
 
     function openShowtimesModal() {
       const openShows = CineVerseStore.getOpenShows();
       const activeId = state.activeShow ? state.activeShow.id : null;
       if (openShows.length === 0) {
-        showtimesListContainer.innerHTML = '<div class="p-6 text-center text-slate-400 text-sm">No open shows published yet. Open Admin POS to publish a show!</div>';
+        showtimesListContainer.innerHTML = '<div class="p-6 text-center text-slate-400 text-sm">No open shows scheduled right now. Please check back shortly!</div>';
       } else {
         showtimesListContainer.innerHTML = openShows.map(sh => {
           const isCurrent = sh.id === activeId;
@@ -2108,15 +2062,6 @@
 
     btnOpenShowtimes.addEventListener('click', openShowtimesModal);
     btnCloseShowtimes.addEventListener('click', closeShowtimesModal);
-
-    // Open Admin POS (Delegates to Stage 1 Portal Handler)
-    btnOpenAdminPos.addEventListener('click', () => {
-      if (typeof window.__openAdminPosPortal === 'function') {
-        window.__openAdminPosPortal();
-      } else {
-        window.open('admin.html', '_blank');
-      }
-    });
 
     /* ============================================================
        4. THREE.JS SCENE SETUP, LIGHTING & AUDITORIUM ARCHITECTURE
