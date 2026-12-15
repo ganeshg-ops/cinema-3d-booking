@@ -9,6 +9,15 @@
     return '₹' + Number(num || 0).toLocaleString('en-IN');
   }
 
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function formatTimeAgo(isoStr) {
     try {
       const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000));
@@ -44,15 +53,19 @@
         }
       });
 
+      let memoryLoggedIn = false;
+
       function isLoggedIn() {
+        if (memoryLoggedIn) return true;
         try {
           return sessionStorage.getItem(ADMIN_AUTH_KEY) === 'true';
         } catch (e) {
-          return false;
+          return memoryLoggedIn;
         }
       }
 
       function setLoggedIn(val) {
+        memoryLoggedIn = Boolean(val);
         try {
           if (val) sessionStorage.setItem(ADMIN_AUTH_KEY, 'true');
           else sessionStorage.removeItem(ADMIN_AUTH_KEY);
