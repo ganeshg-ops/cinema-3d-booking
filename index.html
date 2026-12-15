@@ -210,7 +210,7 @@
   <video id="trailerVideoSource" loop playsinline muted preload="auto" style="display:none"></video>
 
   <!-- 3D WebGL Canvas Container -->
-  <div id="canvasContainer" class="absolute inset-0 w-full h-full z-0 cursor-grab active:cursor-grabbing"></div>
+  <div id="canvasContainer" class="absolute inset-0 w-full h-full z-0 cursor-grab active:cursor-grabbing touch-none select-none"></div>
 
   <!-- ============================================================== -->
   <!-- TOP NAVIGATION & STATUS BAR -->
@@ -290,24 +290,6 @@
       </button>
     </div>
   </header>
-
-  <!-- Floating Screen Trailer Playback Bar (Positioned cleanly above bottom bar, never overlaps POV HUD) -->
-  <div id="trailerControlBar" class="hidden absolute bottom-[88px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto glass-pill px-3 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5 border border-rose-500/40 text-xs">
-    <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-    <span id="trailerStatusLabel" class="font-semibold text-slate-200 max-w-[180px] sm:max-w-[260px] truncate">Trailer Ready</span>
-    <button id="btnToggleTrailerPlay" type="button" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-semibold border border-slate-600 flex items-center gap-1 transition">
-      <i id="trailerPlayIcon" class="fa-solid fa-pause text-[10px]"></i>
-      <span id="trailerPlayText">Pause</span>
-    </button>
-    <button id="btnToggleTrailerAudio" type="button" class="px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 transition shadow-sm">
-      <i id="trailerAudioIcon" class="fa-solid fa-volume-xmark text-[10px]"></i>
-      <span id="trailerAudioText">Unmute</span>
-    </button>
-    <button id="btnOpenYoutubeTrailer" type="button" class="hidden px-2.5 py-0.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-bold flex items-center gap-1 transition shadow-sm">
-      <i class="fa-brands fa-youtube text-xs"></i>
-      <span>Watch Trailer</span>
-    </button>
-  </div>
 
   <!-- YouTube Theater Trailer Modal (for YouTube URLs assigned in Admin POS) -->
   <div id="youtubeTrailerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
@@ -517,43 +499,57 @@
   </div>
 
   <!-- ============================================================== -->
-  <!-- FLOATING INTERACTIVE 2D/3D SEAT TOOLTIP -->
+  <!-- BOTTOM DOCKED SEAT INSPECTOR & BOOKING SUMMARY HUD -->
   <!-- ============================================================== -->
-  <div id="seatTooltip" class="absolute z-30 pointer-events-none opacity-0 transition-opacity duration-150 transform -translate-x-1/2 -translate-y-full mb-3">
-    <div class="glass-panel p-3 rounded-2xl shadow-2xl border border-slate-700/80 w-52 pointer-events-auto">
-      <div class="flex items-center justify-between mb-1.5">
-        <div class="flex items-center gap-1.5">
-          <span id="tooltipRowBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white font-mono">Row A</span>
-          <span id="tooltipSeatNum" class="text-xs font-bold text-white font-mono">Seat 5</span>
+  <footer class="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-11/12 max-w-4xl pointer-events-none flex flex-col items-center gap-2">
+    <!-- Screen Trailer Playback Bar (Stacks cleanly above Seat Inspector & Summary HUD) -->
+    <div id="trailerControlBar" class="hidden pointer-events-auto glass-pill px-3 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5 border border-rose-500/40 text-xs flex-wrap justify-center">
+      <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+      <span id="trailerStatusLabel" class="font-semibold text-slate-200 max-w-[150px] sm:max-w-[260px] truncate">Trailer Ready</span>
+      <button id="btnToggleTrailerPlay" type="button" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-semibold border border-slate-600 flex items-center gap-1 transition">
+        <i id="trailerPlayIcon" class="fa-solid fa-pause text-[10px]"></i>
+        <span id="trailerPlayText">Pause</span>
+      </button>
+      <button id="btnToggleTrailerAudio" type="button" class="px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 transition shadow-sm">
+        <i id="trailerAudioIcon" class="fa-solid fa-volume-xmark text-[10px]"></i>
+        <span id="trailerAudioText">Unmute</span>
+      </button>
+      <button id="btnOpenYoutubeTrailer" type="button" class="hidden px-2.5 py-0.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-bold flex items-center gap-1 transition shadow-sm">
+        <i class="fa-brands fa-youtube text-xs"></i>
+        <span>Watch Trailer</span>
+      </button>
+    </div>
+
+    <!-- Bottom Seat Action Strip (Shown on Seat Hover / Phone Tap — Never Blocks Cursor) -->
+    <div id="seatTooltip" class="hidden pointer-events-none opacity-0 transition-all duration-150 w-full max-w-2xl">
+      <div class="glass-panel px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-2xl border border-slate-700/80 pointer-events-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="tooltipRowBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-700 text-white font-mono">Row A</span>
+          <span id="tooltipSeatNum" class="text-xs sm:text-sm font-bold text-white font-mono">Seat 5</span>
+          <span id="tooltipTierBadge" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Regular</span>
+          <span id="tooltipPrice" class="text-xs sm:text-sm font-black text-white font-mono">₹150</span>
+          <span class="text-[11px] text-slate-300 flex items-center gap-1.5" id="tooltipStatusRow">
+            <span class="w-2 h-2 rounded-full bg-emerald-500" id="tooltipStatusDot"></span>
+            <span id="tooltipStatusText">Available</span>
+          </span>
         </div>
-        <span id="tooltipTierBadge" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Regular</span>
-      </div>
-      <div class="flex items-baseline justify-between mb-1.5">
-        <span class="text-[11px] text-slate-400">Price:</span>
-        <span id="tooltipPrice" class="text-sm font-black text-white font-mono">₹150</span>
-      </div>
-      <div class="text-[10px] text-slate-400 mb-2.5 flex items-center gap-1.5" id="tooltipStatusRow">
-        <span class="w-2 h-2 rounded-full bg-emerald-500" id="tooltipStatusDot"></span>
-        <span id="tooltipStatusText">Available for booking</span>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5">
-        <button id="tooltipToggleBtn" class="w-full py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-all text-center flex items-center justify-center gap-1 shadow-sm shadow-blue-600/30">
-          <i class="fa-solid fa-check text-[10px]"></i>
-          <span id="tooltipToggleText">Select</span>
-        </button>
-        <button id="tooltipPovBtn" class="w-full py-1.5 rounded-xl text-xs font-semibold bg-indigo-600/90 hover:bg-indigo-600 text-white transition-all text-center flex items-center justify-center gap-1 border border-indigo-500/40 shadow-sm shadow-indigo-600/20">
-          <i class="fa-solid fa-vr-cardboard text-[10px]"></i>
-          <span>Sit in Seat</span>
-        </button>
+        <div class="flex items-center gap-1.5 ml-auto">
+          <button id="tooltipToggleBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-all text-center flex items-center justify-center gap-1 shadow-sm shadow-blue-600/30">
+            <i class="fa-solid fa-check text-[10px]"></i>
+            <span id="tooltipToggleText">Select</span>
+          </button>
+          <button id="tooltipPovBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600/90 hover:bg-indigo-600 text-white transition-all text-center flex items-center justify-center gap-1 border border-indigo-500/40 shadow-sm shadow-indigo-600/20">
+            <i class="fa-solid fa-vr-cardboard text-[10px]"></i>
+            <span>Sit in Seat</span>
+          </button>
+          <button id="tooltipCloseBtn" title="Close" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs transition-colors">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- ============================================================== -->
-  <!-- BOTTOM FLOATING BOOKING SUMMARY HUD -->
-  <!-- ============================================================== -->
-  <footer class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 w-11/12 max-w-4xl pointer-events-none">
-    <div class="pointer-events-auto glass-panel p-3 sm:p-4 rounded-2xl shadow-2xl border border-slate-700/70 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
+    <div class="w-full pointer-events-auto glass-panel p-3 sm:p-4 rounded-2xl shadow-2xl border border-slate-700/70 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4">
       <!-- Left: Selected Seats Chips & Info -->
       <div class="flex items-center gap-3 w-full sm:w-auto overflow-hidden">
         <div class="w-10 h-10 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-blue-400 shrink-0">
@@ -565,16 +561,16 @@
             <span id="summaryCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30 font-mono">0 Seats</span>
           </div>
           <div id="selectedSeatsChips" class="flex items-center gap-1.5 mt-1 overflow-x-auto max-w-xs md:max-w-md py-0.5">
-            <span class="text-xs text-slate-500 italic">Click any seat to book or double-click to preview 3D view.</span>
+            <span class="text-xs text-slate-500 italic">Tap or click any seat to select, or double-tap for 3D view.</span>
           </div>
         </div>
       </div>
 
       <!-- Right: Seat POV Preview, Total Price & Proceed to Book Button -->
       <div class="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800">
-        <button id="btnPreviewSelectedPov" disabled title="Sit in your selected seat to check the 3D screen view" class="px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-indigo-600/90 hover:bg-indigo-500 text-white border border-indigo-400/40 shadow-lg shadow-indigo-600/25 transition-all disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0">
+        <button id="btnPreviewSelectedPov" disabled title="Sit in your selected seat to check the 3D screen view" class="px-3 sm:px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-indigo-600/90 hover:bg-indigo-500 text-white border border-indigo-400/40 shadow-lg shadow-indigo-600/25 transition-all disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0">
           <i class="fa-solid fa-vr-cardboard text-xs"></i>
-          <span class="hidden sm:inline" id="btnPreviewSelectedLabel">View Seat</span>
+          <span id="btnPreviewSelectedLabel">View Seat</span>
         </button>
         <div class="text-left sm:text-right">
           <div class="text-[10px] uppercase tracking-wider text-slate-400">Total</div>
@@ -3460,7 +3456,7 @@
     });
 
     /* ============================================================
-       9. FLOATING TOOLTIP SYSTEM
+       9. BOTTOM SEAT INSPECTOR SYSTEM (No Cursor Popup)
        ============================================================ */
     const tooltip = document.getElementById('seatTooltip');
     const tooltipRowBadge = document.getElementById('tooltipRowBadge');
@@ -3472,34 +3468,31 @@
     const tooltipToggleBtn = document.getElementById('tooltipToggleBtn');
     const tooltipToggleText = document.getElementById('tooltipToggleText');
     const tooltipPovBtn = document.getElementById('tooltipPovBtn');
+    const tooltipCloseBtn = document.getElementById('tooltipCloseBtn');
 
     let currentTooltipSeat = null;
     let isHoveringTooltip = false;
+    let isTooltipPinned = false;
 
-    tooltip.addEventListener('pointerenter', () => { isHoveringTooltip = true; });
-    tooltip.addEventListener('pointerleave', () => {
+    tooltip.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'touch') isHoveringTooltip = true;
+    });
+    tooltip.addEventListener('pointerleave', (e) => {
       isHoveringTooltip = false;
-      hideTooltip();
+      if (e.pointerType !== 'touch' && !isTooltipPinned) hideTooltip();
     });
 
-    function showTooltip(seat, screenX, screenY) {
+    function showTooltip(seat, _screenX, _screenY, pinBottom = false) {
       if (!seat || state.isPovMode) {
         hideTooltip();
         return;
       }
       currentTooltipSeat = seat;
+      if (pinBottom) isTooltipPinned = true;
       updateTooltipContent(seat);
 
-      // Clamp tooltip within viewport bounds
-      const tooltipWidth = 210;
-      const tooltipHeight = 140;
-      const clampedX = Math.max(tooltipWidth / 2 + 10, Math.min(window.innerWidth - tooltipWidth / 2 - 10, screenX));
-      const clampedY = Math.max(tooltipHeight + 10, screenY);
-
-      tooltip.style.left = `${clampedX}px`;
-      tooltip.style.top = `${clampedY - 15}px`;
-      tooltip.classList.remove('opacity-0', 'pointer-events-none');
-      tooltip.classList.add('opacity-100');
+      tooltip.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+      tooltip.classList.add('opacity-100', 'pointer-events-auto');
     }
 
     function updateTooltipContent(seat) {
@@ -3546,9 +3539,10 @@
     }
 
     function hideTooltip() {
-      tooltip.classList.remove('opacity-100');
-      tooltip.classList.add('opacity-0', 'pointer-events-none');
+      tooltip.classList.remove('opacity-100', 'pointer-events-auto');
+      tooltip.classList.add('hidden', 'opacity-0', 'pointer-events-none');
       currentTooltipSeat = null;
+      isTooltipPinned = false;
     }
 
     tooltipToggleBtn.addEventListener('click', (e) => {
@@ -3560,6 +3554,13 @@
       e.stopPropagation();
       if (currentTooltipSeat) enterSeatPov(currentTooltipSeat);
     });
+
+    if (tooltipCloseBtn) {
+      tooltipCloseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideTooltip();
+      });
+    }
 
     /* ============================================================
        10. SEAT POV SYSTEM (Head Turn Controls & Smooth Camera Flight)
@@ -4418,76 +4419,169 @@
     }
 
     /* ============================================================
-       15. RAYCASTING, MOUSE INTERACTION & HOVER EVENTS
+       15. RAYCASTING, MOUSE & MOBILE TOUCH SEAT INTERACTION
        ============================================================ */
     const mouse = new THREE.Vector2();
+    let activeTap = null;
+    let activeTouchTap = null;
+    let lastTapHandledAt = 0;
+    let lastTapSeatId = null;
+    let lastTapSeatTime = 0;
+
+    function getSeatAtClientXY(clientX, clientY) {
+      if (!renderer || !renderer.domElement) return null;
+      const rect = typeof renderer.domElement.getBoundingClientRect === 'function'
+        ? renderer.domElement.getBoundingClientRect()
+        : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      const width = rect.width || window.innerWidth || 1;
+      const height = rect.height || window.innerHeight || 1;
+      mouse.x = ((clientX - rect.left) / width) * 2 - 1;
+      mouse.y = -((clientY - rect.top) / height) * 2 + 1;
+      state.raycaster.setFromCamera(mouse, camera);
+      const intersects = state.raycaster.intersectObjects(interactiveSeatMeshes, false);
+      return intersects.length > 0 ? (intersects[0].object.userData.seat || null) : null;
+    }
+
+    function handleCanvasTap(clientX, clientY, isTouch) {
+      if (!state.is3DViewActive || !renderer || state.isPovMode) return;
+      const hitSeat = getSeatAtClientXY(clientX, clientY);
+      const now = Date.now();
+      if (hitSeat) {
+        if (isTouch && lastTapSeatId === hitSeat.id && (now - lastTapSeatTime) < 380) {
+          lastTapSeatId = null;
+          lastTapSeatTime = 0;
+          enterSeatPov(hitSeat);
+          return;
+        }
+        lastTapSeatId = hitSeat.id;
+        lastTapSeatTime = now;
+
+        if (hitSeat.status !== 'booked') {
+          toggleSeatSelection(hitSeat);
+        } else {
+          playSound('hover');
+        }
+        showTooltip(hitSeat, clientX, clientY, isTouch);
+      } else {
+        lastTapSeatId = null;
+        hideTooltip();
+      }
+    }
 
     function onPointerMove(e) {
       if (!state.is3DViewActive || !renderer) return;
+      if (e.pointerType === 'touch') return;
       if (isHoveringTooltip) return;
       if (e.target !== renderer.domElement) {
-        hideTooltip();
+        if (!isTooltipPinned) hideTooltip();
         return;
       }
-
-      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-
       if (state.isPovMode) return;
 
-      state.raycaster.setFromCamera(mouse, camera);
-      const intersects = state.raycaster.intersectObjects(interactiveSeatMeshes, false);
-
-      if (intersects.length > 0) {
-        const hitSeat = intersects[0].object.userData.seat;
-        if (hitSeat) {
-          container.style.cursor = hitSeat.status === 'booked' ? 'not-allowed' : 'pointer';
-
-          if (state.lastHoveredSeat !== hitSeat) {
-            state.lastHoveredSeat = hitSeat;
-            playSound('hover');
-          }
-          showTooltip(hitSeat, e.clientX, e.clientY);
-          return;
+      const hitSeat = getSeatAtClientXY(e.clientX, e.clientY);
+      if (hitSeat) {
+        container.style.cursor = hitSeat.status === 'booked' ? 'not-allowed' : 'pointer';
+        if (state.lastHoveredSeat !== hitSeat) {
+          state.lastHoveredSeat = hitSeat;
+          playSound('hover');
         }
+        showTooltip(hitSeat, e.clientX, e.clientY, false);
+        return;
       }
 
       container.style.cursor = 'grab';
       state.lastHoveredSeat = null;
-      hideTooltip();
+      if (!isTooltipPinned) hideTooltip();
     }
 
     function onPointerClick(e) {
       if (!state.is3DViewActive || !renderer || state.isPovMode || e.target !== renderer.domElement) return;
-
-      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-
-      state.raycaster.setFromCamera(mouse, camera);
-      const intersects = state.raycaster.intersectObjects(interactiveSeatMeshes, false);
-
-      if (intersects.length > 0) {
-        const hitSeat = intersects[0].object.userData.seat;
-        if (hitSeat && hitSeat.status !== 'booked') {
-          toggleSeatSelection(hitSeat);
-        }
-      }
+      if (Date.now() - lastTapHandledAt < 400) return;
+      handleCanvasTap(e.clientX, e.clientY, false);
     }
 
     function onPointerDoubleClick(e) {
       if (!state.is3DViewActive || !renderer || e.target !== renderer.domElement) return;
-      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      const hitSeat = getSeatAtClientXY(e.clientX, e.clientY);
+      if (hitSeat) enterSeatPov(hitSeat);
+    }
 
-      state.raycaster.setFromCamera(mouse, camera);
-      const intersects = state.raycaster.intersectObjects(interactiveSeatMeshes, false);
-
-      if (intersects.length > 0) {
-        const hitSeat = intersects[0].object.userData.seat;
-        if (hitSeat) {
-          enterSeatPov(hitSeat);
+    if (renderer && renderer.domElement) {
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        if (!state.is3DViewActive || state.isPovMode) return;
+        if (e.isPrimary === false) {
+          activeTap = null;
+          return;
         }
-      }
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        activeTap = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          time: Date.now(),
+          isTouch: e.pointerType !== 'mouse'
+        };
+      }, { capture: true });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!activeTap || e.pointerId !== activeTap.id) return;
+        if (Math.hypot(e.clientX - activeTap.x, e.clientY - activeTap.y) > 14) {
+          activeTap = null;
+        }
+      }, { capture: true });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!activeTap || e.pointerId !== activeTap.id) return;
+        const tap = activeTap;
+        activeTap = null;
+        const dist = Math.hypot(e.clientX - tap.x, e.clientY - tap.y);
+        const elapsed = Date.now() - tap.time;
+        if (dist <= 14 && elapsed <= 500) {
+          lastTapHandledAt = Date.now();
+          handleCanvasTap(e.clientX, e.clientY, tap.isTouch);
+        }
+      }, { capture: true });
+
+      window.addEventListener('pointercancel', (e) => {
+        if (activeTap && e.pointerId === activeTap.id) activeTap = null;
+      }, { capture: true });
+
+      // Fallback Touch Tap Handler for mobile browsers where OrbitControls cancels click/pointerup
+      renderer.domElement.addEventListener('touchstart', (e) => {
+        if (!state.is3DViewActive || state.isPovMode) return;
+        if (e.touches && e.touches.length === 1) {
+          const t = e.touches[0];
+          activeTouchTap = { x: t.clientX, y: t.clientY, time: Date.now() };
+        } else {
+          activeTouchTap = null;
+        }
+      }, { capture: true, passive: true });
+
+      renderer.domElement.addEventListener('touchmove', (e) => {
+        if (!activeTouchTap || !e.touches || e.touches.length !== 1) {
+          activeTouchTap = null;
+          return;
+        }
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - activeTouchTap.x, t.clientY - activeTouchTap.y) > 14) {
+          activeTouchTap = null;
+        }
+      }, { capture: true, passive: true });
+
+      renderer.domElement.addEventListener('touchend', (e) => {
+        if (!activeTouchTap) return;
+        const tap = activeTouchTap;
+        activeTouchTap = null;
+        if (Date.now() - lastTapHandledAt < 350) return;
+        const t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        const dist = Math.hypot(t.clientX - tap.x, t.clientY - tap.y);
+        const elapsed = Date.now() - tap.time;
+        if (dist <= 14 && elapsed <= 500) {
+          lastTapHandledAt = Date.now();
+          handleCanvasTap(t.clientX, t.clientY, true);
+        }
+      }, { capture: true, passive: true });
     }
 
     window.addEventListener('pointermove', onPointerMove);
