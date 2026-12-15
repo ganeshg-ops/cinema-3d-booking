@@ -9,7 +9,7 @@
   // Paste your Firebase RTDB URL below so ALL phones & laptops sync live!
   // Example: 'https://cineverse-3d-default-rtdb.firebaseio.com'
   // =========================================================================
-  const DEFAULT_CLOUD_DB_URL = '';
+  const DEFAULT_CLOUD_DB_URL = 'https://cineverse-3d-168f6-default-rtdb.firebaseio.com';
   const CLOUD_URL_STORAGE_KEY = 'cineverse_cloud_db_url';
 
   const STORAGE_KEY = 'cineverse_3d_pos_db_v1';
@@ -281,13 +281,15 @@
       }
     } catch (e) {}
     const fresh = createDefaultState();
-    fresh.updatedAt = Date.now();
+    fresh.isSeed = true;
+    fresh.updatedAt = 1;
     saveDB(fresh, 'init', false, true);
     return fresh;
   }
 
   function saveDB(db, eventType = 'update', broadcast = true, skipCloudPush = false) {
     if (!skipCloudPush) {
+      delete db.isSeed;
       db.updatedAt = Date.now();
     }
     try {
@@ -356,6 +358,12 @@
       if (cloudData && Array.isArray(cloudData.movies) && Array.isArray(cloudData.shows)) {
         cloudData.capacity = 600;
         const localDb = loadDB();
+        // Never overwrite real Admin shows on this device with another visitor's fresh default seed
+        if (cloudData.isSeed && !localDb.isSeed) {
+          await pushCloudDB(localDb);
+          if (!silent) notifyListeners('cloud_status_changed', localDb);
+          return localDb;
+        }
         const cloudTs = Number(cloudData.updatedAt) || 0;
         const localTs = Number(localDb.updatedAt) || 0;
         if (cloudTs !== localTs || JSON.stringify(cloudData.shows) !== JSON.stringify(localDb.shows) || JSON.stringify(cloudData.movies) !== JSON.stringify(localDb.movies)) {
