@@ -4,14 +4,15 @@ A complete, responsive **3D Multiplex Seat Booking Web Application** paired with
 
 ---
 
-## 🌐 Portal Links
+## 🌐 Live Portal Links (Vercel)
 
-> **After deploying on Vercel**, replace `https://your-cineverse-3d.vercel.app` below with your live Vercel URL:
+- **🎟️ Customer Booking Portal:** https://cinema-3d-booking-zeta.vercel.app/
+- **🛡️ Theatre Admin POS Portal:** https://cinema-3d-booking-zeta.vercel.app/admin.html
 
-| Portal | Live / Vercel Path | Local Server URL | Purpose |
+| Portal | Live URL (Vercel) | Local Server URL | Purpose |
 |---|---|---|---|
-| **🎟️ Customer Booking Portal** | `https://your-cineverse-3d.vercel.app/` *(or `/index.html`)* | `http://localhost:8080/index.html` | Showtimes landing page, 3D seat selection, 3D Seat POV, trailer playback & QR/PNG ticket booking |
-| **🛡️ Theatre Admin POS Portal** | `https://your-cineverse-3d.vercel.app/admin.html` | `http://localhost:8080/admin.html` | Movie catalog, showtime scheduling (Add / Edit / Pause / Delete), `.MP4`/YouTube trailer assignment, price cards & box-office analytics |
+| **🎟️ Customer Booking Portal** | [https://cinema-3d-booking-zeta.vercel.app/](https://cinema-3d-booking-zeta.vercel.app/) | `http://localhost:8080/index.html` | Showtimes landing page, 3D seat selection, 3D Seat POV, trailer playback & QR/PNG ticket booking |
+| **🛡️ Theatre Admin POS Portal** | [https://cinema-3d-booking-zeta.vercel.app/admin.html](https://cinema-3d-booking-zeta.vercel.app/admin.html) | `http://localhost:8080/admin.html` | Movie catalog, showtime scheduling (Add / Edit / Pause / Delete), `.MP4`/YouTube trailer assignment, price cards & box-office analytics |
 
 ### 🔑 Admin POS Demo Login Credentials
 - **Email / Manager ID:** `manager@cineverse.in`
@@ -82,7 +83,7 @@ cd "e:\My Projects\Cinema"
 npx vercel login
 npx vercel --prod
 ```
-Select `./` as root directory with **no build command** (`Framework Preset: Other`). Once deployed, update the Vercel URL in the table at the top of this `README.md`.
+Select `./` as root directory with **no build command** (`Framework Preset: Other`).
 
 ---
 
