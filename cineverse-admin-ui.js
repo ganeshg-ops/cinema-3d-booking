@@ -132,6 +132,17 @@
         const stats = store.getAnalytics();
         const allShows = store.getAllShowsWithMovies();
         const today = new Date().toISOString().slice(0, 10);
+        const cloudInfo = typeof store.getCloudStatus === 'function'
+          ? store.getCloudStatus()
+          : { enabled: false, baseUrl: '', status: 'local', lastError: '' };
+        const cloudBtnStyle = cloudInfo.enabled
+          ? (cloudInfo.status === 'error'
+              ? 'bg-red-500/15 hover:bg-red-500/25 text-red-300 border-red-500/40'
+              : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40')
+          : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40 animate-pulse';
+        const cloudBtnLabel = cloudInfo.enabled
+          ? (cloudInfo.status === 'error' ? 'Cloud Sync Error' : 'Cloud Sync: LIVE')
+          : 'Enable Phone Sync';
 
         root.innerHTML = `
           <div class="min-h-screen w-full bg-[#07080d] text-slate-100 pb-12">
@@ -153,6 +164,10 @@
               </div>
 
               <div class="flex items-center gap-2 flex-wrap">
+                <button id="btnCloudSyncSetup" class="px-3 py-2 rounded-xl text-xs font-bold border transition-colors flex items-center gap-1.5 ${cloudBtnStyle}">
+                  <i class="fa-solid fa-cloud"></i>
+                  <span>${cloudBtnLabel}</span>
+                </button>
                 <button id="btnAdminSimBooking" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors flex items-center gap-1.5">
                   <i class="fa-solid fa-bolt"></i>
                   <span>Simulate BMS Booking</span>
@@ -647,6 +662,65 @@
                 </div>
               </div>
             </div>
+
+            <!-- Cross-Device Cloud Sync Setup Modal -->
+            <div id="adminCloudSyncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-sm overflow-y-auto">
+              <div class="w-full max-w-xl glass-panel rounded-3xl p-6 border border-cyan-500/40 bg-slate-900/95 space-y-4 shadow-2xl my-auto">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Cross-Device Real-Time Sync</div>
+                    <h3 class="font-display font-bold text-lg text-white">Connect Cloud Database (Laptop &harr; Phone)</h3>
+                  </div>
+                  <button id="btnCloseCloudModal" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700 text-xs text-slate-300 space-y-1.5">
+                  <div class="font-bold text-white flex items-center gap-1.5">
+                    <i class="fa-solid fa-bolt text-amber-400"></i> 60-Second Free Setup (Firebase Realtime Database):
+                  </div>
+                  <ol class="list-decimal list-inside space-y-1 text-slate-300">
+                    <li>Open <a href="https://console.firebase.google.com/" target="_blank" rel="noopener" class="text-cyan-400 underline">console.firebase.google.com</a> &rarr; Create / open a project.</li>
+                    <li>Left menu &rarr; <b>Build &rarr; Realtime Database</b> &rarr; Click <b>Create Database</b>.</li>
+                    <li>Choose <b>Start in Test Mode</b> &rarr; Enable.</li>
+                    <li>Copy the Database URL (looks like <code class="text-emerald-300">https://your-app-default-rtdb.firebaseio.com</code>) &amp; paste below.</li>
+                  </ol>
+                </div>
+
+                <div class="space-y-2">
+                  <label class="text-xs font-semibold text-slate-300 block">Firebase Realtime Database URL</label>
+                  <input id="inpCloudDbUrl" type="url" value="${escapeHtml(cloudInfo.baseUrl || '')}" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-cyan-500 outline-none" />
+                </div>
+
+                <div id="cloudSyncFeedback" class="hidden text-xs px-3 py-2 rounded-xl border"></div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btnSaveCloudUrl" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-lg flex items-center gap-1.5">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Save &amp; Push Shows to Cloud
+                  </button>
+                  <button id="btnTestPullCloud" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+                    Pull Latest
+                  </button>
+                  <button id="btnDisconnectCloud" type="button" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30">
+                    Disconnect
+                  </button>
+                </div>
+
+                <div class="pt-3 border-t border-slate-800 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-white">📱 Test Immediately on Phone:</span>
+                    <button id="btnCopyPhoneCloudLink" type="button" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+                      Copy Phone Link
+                    </button>
+                  </div>
+                  <p class="text-[11px] text-slate-400">
+                    To make the main Vercel link (<code class="text-slate-300">cinema-3d-booking-zeta.vercel.app</code>) sync automatically for <b>every visitor</b> without needing a special link, paste your URL into <code class="text-amber-300">cineverse-store.js</code> line 12 and push to GitHub:
+                  </p>
+                  <pre id="cloudSnippetCode" class="p-2.5 rounded-xl bg-black/60 border border-slate-800 text-[11px] text-emerald-300 overflow-x-auto select-all">const DEFAULT_CLOUD_DB_URL = '${escapeHtml(cloudInfo.baseUrl || 'https://YOUR-PROJECT-default-rtdb.firebaseio.com')}';</pre>
+                </div>
+              </div>
+            </div>
           </div>
         `;
 
@@ -921,11 +995,128 @@
             onPreviewShow(btn.dataset.previewShow);
           });
         });
+
+        // Cloud Sync Modal Wiring
+        const cloudModal = root.querySelector('#adminCloudSyncModal');
+        const cloudUrlInput = root.querySelector('#inpCloudDbUrl');
+        const cloudFeedback = root.querySelector('#cloudSyncFeedback');
+        const cloudSnippetCode = root.querySelector('#cloudSnippetCode');
+
+        function setCloudFeedback(msg, ok) {
+          if (!cloudFeedback) return;
+          cloudFeedback.textContent = msg;
+          cloudFeedback.className = 'text-xs px-3 py-2 rounded-xl border ' + (ok
+            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+            : 'bg-red-500/15 border-red-500/40 text-red-300');
+        }
+
+        function updateCloudSnippet(urlVal) {
+          if (!cloudSnippetCode) return;
+          const clean = (urlVal || '').trim() || 'https://YOUR-PROJECT-default-rtdb.firebaseio.com';
+          cloudSnippetCode.textContent = `const DEFAULT_CLOUD_DB_URL = '${clean}';`;
+        }
+
+        const btnCloudSyncSetup = root.querySelector('#btnCloudSyncSetup');
+        if (btnCloudSyncSetup && cloudModal) {
+          btnCloudSyncSetup.addEventListener('click', () => {
+            const st = typeof store.getCloudStatus === 'function' ? store.getCloudStatus() : { baseUrl: '' };
+            if (cloudUrlInput) {
+              cloudUrlInput.value = st.baseUrl || '';
+              updateCloudSnippet(cloudUrlInput.value);
+            }
+            if (cloudFeedback) cloudFeedback.classList.add('hidden');
+            cloudModal.classList.remove('hidden');
+            cloudModal.classList.add('flex');
+          });
+        }
+
+        if (cloudUrlInput) {
+          cloudUrlInput.addEventListener('input', () => updateCloudSnippet(cloudUrlInput.value));
+        }
+
+        const btnCloseCloudModal = root.querySelector('#btnCloseCloudModal');
+        if (btnCloseCloudModal && cloudModal) {
+          btnCloseCloudModal.addEventListener('click', () => {
+            cloudModal.classList.add('hidden');
+            cloudModal.classList.remove('flex');
+          });
+        }
+
+        const btnSaveCloudUrl = root.querySelector('#btnSaveCloudUrl');
+        if (btnSaveCloudUrl) {
+          btnSaveCloudUrl.addEventListener('click', async () => {
+            if (typeof store.configureCloudUrl !== 'function') return;
+            const raw = cloudUrlInput ? cloudUrlInput.value.trim() : '';
+            if (!raw) {
+              setCloudFeedback('Please paste your Firebase Realtime Database URL first.', false);
+              return;
+            }
+            btnSaveCloudUrl.disabled = true;
+            btnSaveCloudUrl.textContent = 'Connecting...';
+            const res = await store.configureCloudUrl(raw);
+            btnSaveCloudUrl.disabled = false;
+            btnSaveCloudUrl.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Save &amp; Push Shows to Cloud';
+            setCloudFeedback(res.message, res.ok);
+            if (res.ok && res.baseUrl) {
+              updateCloudSnippet(res.baseUrl);
+              setTimeout(() => {
+                renderDashboardView();
+              }, 900);
+            }
+          });
+        }
+
+        const btnTestPullCloud = root.querySelector('#btnTestPullCloud');
+        if (btnTestPullCloud) {
+          btnTestPullCloud.addEventListener('click', async () => {
+            if (typeof store.syncNow !== 'function') return;
+            await store.syncNow();
+            const st = store.getCloudStatus();
+            if (st.status === 'connected') {
+              setCloudFeedback('Pulled latest shows & bookings from cloud!', true);
+            } else {
+              setCloudFeedback(st.lastError || 'Connect a Cloud URL first.', false);
+            }
+          });
+        }
+
+        const btnDisconnectCloud = root.querySelector('#btnDisconnectCloud');
+        if (btnDisconnectCloud) {
+          btnDisconnectCloud.addEventListener('click', async () => {
+            if (typeof store.configureCloudUrl !== 'function') return;
+            await store.configureCloudUrl('');
+            if (cloudUrlInput) cloudUrlInput.value = '';
+            updateCloudSnippet('');
+            setCloudFeedback('Disconnected local override. Using browser storage only.', true);
+          });
+        }
+
+        const btnCopyPhoneCloudLink = root.querySelector('#btnCopyPhoneCloudLink');
+        if (btnCopyPhoneCloudLink) {
+          btnCopyPhoneCloudLink.addEventListener('click', async () => {
+            const raw = (cloudUrlInput ? cloudUrlInput.value.trim() : '') || (cloudInfo.baseUrl || '');
+            if (!raw) {
+              setCloudFeedback('Paste your Firebase URL above before copying the Phone link.', false);
+              return;
+            }
+            const clean = raw.replace(/\/+$/, '');
+            const phoneUrl = `https://cinema-3d-booking-zeta.vercel.app/?cloud=${encodeURIComponent(clean)}`;
+            try {
+              await navigator.clipboard.writeText(phoneUrl);
+              setCloudFeedback('Copied Phone link! Send to your phone: ' + phoneUrl, true);
+            } catch (_) {
+              setCloudFeedback('Open on Phone: ' + phoneUrl, true);
+            }
+          });
+        }
       }
 
-      // Live re-render when Customer books tickets in another tab
+      // Live re-render when Customer books tickets in another tab or cloud updates
       const unsubscribe = store.subscribe(() => {
-        if (isLoggedIn()) renderDashboardView();
+        if (!isLoggedIn()) return;
+        const cloudModal = root.querySelector('#adminCloudSyncModal');
+        if (cloudModal && !cloudModal.classList.contains('hidden')) return;
+        renderDashboardView();
       });
 
       render();

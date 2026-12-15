@@ -4,6 +4,14 @@
  * Syncs across tabs via localStorage + BroadcastChannel.
  */
 (function (global) {
+  // =========================================================================
+  // GLOBAL CROSS-DEVICE CLOUD SYNC (Firebase Realtime Database REST URL)
+  // Paste your Firebase RTDB URL below so ALL phones & laptops sync live!
+  // Example: 'https://cineverse-3d-default-rtdb.firebaseio.com'
+  // =========================================================================
+  const DEFAULT_CLOUD_DB_URL = '';
+  const CLOUD_URL_STORAGE_KEY = 'cineverse_cloud_db_url';
+
   const STORAGE_KEY = 'cineverse_3d_pos_db_v1';
   const ALT_STORAGE_KEY = 'cineverse_3d_pos_db_v2';
   const CHANNEL_NAME = 'cineverse_3d_sync_channel';
@@ -199,6 +207,55 @@
 
   const listeners = new Set();
 
+  // --- Cloud Sync Helpers (Firebase Realtime Database REST + Live SSE) ---
+  let cloudStatusState = 'local'; // 'local' | 'connecting' | 'connected' | 'error'
+  let cloudLastSyncAt = null;
+  let cloudLastError = '';
+  let cloudEventSource = null;
+  let cloudPollTimer = null;
+  let cloudPushInFlight = false;
+
+  function normalizeCloudUrl(raw) {
+    if (!raw) return '';
+    let s = String(raw).trim();
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    s = s.replace(/\/cineverse_db\.json.*$/i, '').replace(/\/+$/, '');
+    return s;
+  }
+
+  // Allow instant phone sync via ?cloud=https://... URL param
+  try {
+    if (global.location && global.location.search) {
+      const params = new URLSearchParams(global.location.search);
+      const cloudParam = params.get('cloud');
+      if (cloudParam) {
+        const norm = normalizeCloudUrl(cloudParam);
+        if (norm) localStorage.setItem(CLOUD_URL_STORAGE_KEY, norm);
+      }
+    }
+  } catch (e) {}
+
+  function getCloudBaseUrl() {
+    let custom = '';
+    try {
+      custom = localStorage.getItem(CLOUD_URL_STORAGE_KEY) || '';
+    } catch (e) {}
+    return normalizeCloudUrl(custom || DEFAULT_CLOUD_DB_URL);
+  }
+
+  function getCloudEndpoint() {
+    const base = getCloudBaseUrl();
+    return base ? `${base}/cineverse_db.json` : '';
+  }
+
+  function notifyListeners(eventType, db) {
+    const payload = { type: eventType, timestamp: Date.now() };
+    listeners.forEach(cb => {
+      try { cb(payload, db); } catch (e) {}
+    });
+  }
+
   function loadDB() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -207,7 +264,7 @@
         if (parsed && Array.isArray(parsed.movies) && Array.isArray(parsed.shows)) {
           if (parsed.capacity !== 600) {
             parsed.capacity = 600;
-            saveDB(parsed, 'upgrade_600', false);
+            saveDB(parsed, 'upgrade_600', false, true);
           }
           return parsed;
         }
@@ -218,17 +275,21 @@
         const altParsed = JSON.parse(altRaw);
         if (altParsed && Array.isArray(altParsed.movies) && Array.isArray(altParsed.shows)) {
           altParsed.capacity = 600;
-          saveDB(altParsed, 'init', false);
+          saveDB(altParsed, 'init', false, true);
           return altParsed;
         }
       }
     } catch (e) {}
     const fresh = createDefaultState();
-    saveDB(fresh, 'init', false);
+    fresh.updatedAt = Date.now();
+    saveDB(fresh, 'init', false, true);
     return fresh;
   }
 
-  function saveDB(db, eventType = 'update', broadcast = true) {
+  function saveDB(db, eventType = 'update', broadcast = true, skipCloudPush = false) {
+    if (!skipCloudPush) {
+      db.updatedAt = Date.now();
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     } catch (e) {}
@@ -243,6 +304,125 @@
         try { cb(payload, db); } catch (e) {}
       });
     }
+    if (!skipCloudPush && getCloudEndpoint()) {
+      pushCloudDB(db);
+    }
+  }
+
+  async function pushCloudDB(db) {
+    const endpoint = getCloudEndpoint();
+    if (!endpoint || typeof fetch !== 'function') return false;
+    cloudPushInFlight = true;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(db)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      cloudStatusState = 'connected';
+      cloudLastSyncAt = Date.now();
+      cloudLastError = '';
+      cloudPushInFlight = false;
+      return true;
+    } catch (err) {
+      cloudStatusState = 'error';
+      cloudLastError = err && err.message ? err.message : 'Cloud write failed';
+      cloudPushInFlight = false;
+      notifyListeners('cloud_status_changed', loadDB());
+      return false;
+    }
+  }
+
+  async function pullCloudDB(silent = true) {
+    const endpoint = getCloudEndpoint();
+    if (!endpoint || typeof fetch !== 'function' || cloudPushInFlight) return null;
+    try {
+      const res = await fetch(`${endpoint}?t=${Date.now()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const cloudData = await res.json();
+      cloudStatusState = 'connected';
+      cloudLastSyncAt = Date.now();
+      cloudLastError = '';
+
+      if (cloudData === null) {
+        // Brand-new empty cloud DB: upload local seed/shows once
+        const localDb = loadDB();
+        await pushCloudDB(localDb);
+        if (!silent) notifyListeners('cloud_sync', localDb);
+        return localDb;
+      }
+
+      if (cloudData && Array.isArray(cloudData.movies) && Array.isArray(cloudData.shows)) {
+        cloudData.capacity = 600;
+        const localDb = loadDB();
+        const cloudTs = Number(cloudData.updatedAt) || 0;
+        const localTs = Number(localDb.updatedAt) || 0;
+        if (cloudTs !== localTs || JSON.stringify(cloudData.shows) !== JSON.stringify(localDb.shows) || JSON.stringify(cloudData.movies) !== JSON.stringify(localDb.movies)) {
+          saveDB(cloudData, 'cloud_sync', true, true);
+        } else if (!silent) {
+          notifyListeners('cloud_status_changed', localDb);
+        }
+        return cloudData;
+      }
+      return null;
+    } catch (err) {
+      cloudStatusState = 'error';
+      cloudLastError = err && err.message ? err.message : 'Cloud fetch failed';
+      if (!silent) notifyListeners('cloud_status_changed', loadDB());
+      return null;
+    }
+  }
+
+  function startCloudRealtime() {
+    if (cloudEventSource) {
+      try { cloudEventSource.close(); } catch (e) {}
+      cloudEventSource = null;
+    }
+    if (cloudPollTimer) {
+      clearInterval(cloudPollTimer);
+      cloudPollTimer = null;
+    }
+    const endpoint = getCloudEndpoint();
+    if (!endpoint || typeof fetch !== 'function') {
+      cloudStatusState = 'local';
+      return;
+    }
+
+    cloudStatusState = 'connecting';
+    pullCloudDB(false);
+
+    if (typeof EventSource !== 'undefined') {
+      try {
+        cloudEventSource = new EventSource(endpoint);
+        const onCloudStreamMsg = (ev) => {
+          if (cloudPushInFlight) return;
+          try {
+            const parsed = JSON.parse(ev.data);
+            if (parsed && parsed.path === '/' && parsed.data && Array.isArray(parsed.data.shows)) {
+              parsed.data.capacity = 600;
+              cloudStatusState = 'connected';
+              cloudLastSyncAt = Date.now();
+              cloudLastError = '';
+              saveDB(parsed.data, 'cloud_sync', true, true);
+            } else if (parsed && parsed.path) {
+              pullCloudDB(true);
+            }
+          } catch (e) {}
+        };
+        cloudEventSource.addEventListener('put', onCloudStreamMsg);
+        cloudEventSource.addEventListener('patch', onCloudStreamMsg);
+        cloudEventSource.onerror = () => {
+          // Keep polling fallback active seamlessly
+        };
+      } catch (e) {}
+    }
+
+    cloudPollTimer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        pullCloudDB(true);
+      }
+    }, 6000);
   }
 
   if (channel) {
@@ -630,8 +810,92 @@
 
       db.bookings.unshift(bookingRecord);
       if (db.bookings.length > 50) db.bookings.length = 50;
-      saveDB(db, 'booking_confirmed');
+
+      const endpoint = getCloudEndpoint();
+      if (endpoint && typeof fetch === 'function') {
+        // Save locally immediately without blind overwrite, then atomic merge onto cloud DB
+        saveDB(db, 'booking_confirmed', true, true);
+        (async () => {
+          try {
+            cloudPushInFlight = true;
+            const res = await fetch(`${endpoint}?t=${Date.now()}`);
+            const cloudDb = res.ok ? await res.json() : null;
+            const targetDb = (cloudDb && Array.isArray(cloudDb.shows)) ? cloudDb : db;
+            targetDb.capacity = 600;
+            const targetShow = targetDb.shows.find(s => s.id === showId);
+            if (targetShow) {
+              const merged = new Set(targetShow.bookedSeats || []);
+              seatIds.forEach(id => merged.add(id));
+              targetShow.bookedSeats = Array.from(merged);
+            }
+            if (!Array.isArray(targetDb.bookings)) targetDb.bookings = [];
+            if (!targetDb.bookings.some(b => b.ref === bookingRecord.ref)) {
+              targetDb.bookings.unshift(bookingRecord);
+              if (targetDb.bookings.length > 50) targetDb.bookings.length = 50;
+            }
+            targetDb.updatedAt = Date.now();
+            await pushCloudDB(targetDb);
+            saveDB(targetDb, 'cloud_sync', true, true);
+          } catch (e) {
+            cloudPushInFlight = false;
+            pushCloudDB(db);
+          }
+        })();
+      } else {
+        saveDB(db, 'booking_confirmed');
+      }
       return bookingRecord;
+    },
+
+    getCloudStatus() {
+      return {
+        enabled: !!getCloudEndpoint(),
+        baseUrl: getCloudBaseUrl(),
+        defaultUrl: DEFAULT_CLOUD_DB_URL,
+        status: getCloudEndpoint() ? cloudStatusState : 'local',
+        lastSyncAt: cloudLastSyncAt,
+        lastError: cloudLastError
+      };
+    },
+
+    async configureCloudUrl(rawUrl) {
+      const norm = normalizeCloudUrl(rawUrl);
+      try {
+        if (norm) localStorage.setItem(CLOUD_URL_STORAGE_KEY, norm);
+        else localStorage.removeItem(CLOUD_URL_STORAGE_KEY);
+      } catch (e) {}
+
+      if (!norm) {
+        startCloudRealtime();
+        notifyListeners('cloud_status_changed', loadDB());
+        return { ok: true, message: 'Disconnected from Cloud DB (Local Mode).' };
+      }
+
+      const testEndpoint = `${norm}/cineverse_db.json`;
+      try {
+        const res = await fetch(`${testEndpoint}?t=${Date.now()}`);
+        if (!res.ok) {
+          throw new Error(`Firebase returned HTTP ${res.status}. Make sure Realtime Database is in Test Mode or rules allow read/write.`);
+        }
+        const existing = await res.json();
+        if (existing === null) {
+          await pushCloudDB(loadDB());
+        } else if (existing && Array.isArray(existing.shows)) {
+          existing.capacity = 600;
+          saveDB(existing, 'cloud_sync', true, true);
+        }
+        startCloudRealtime();
+        return { ok: true, baseUrl: norm, message: 'Connected & Synced! All devices with this Cloud DB now share live shows.' };
+      } catch (err) {
+        cloudStatusState = 'error';
+        cloudLastError = err && err.message ? err.message : 'Connection failed';
+        notifyListeners('cloud_status_changed', loadDB());
+        return { ok: false, message: cloudLastError };
+      }
+    },
+
+    syncNow() {
+      return pullCloudDB(false);
     },
 
     getAnalytics() {
@@ -674,4 +938,5 @@
   };
 
   global.CineVerseStore = CineVerseStore;
+  startCloudRealtime();
 })(window);
